@@ -1,0 +1,224 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Chatter Box</title>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        #chat-icon {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background-color: #007bff;
+            color: white;
+            border-radius: 50%;
+            padding: 15px;
+            font-size: 24px;
+            cursor: pointer;
+            z-index: 1000;
+            text-align: center;
+        }
+        #chat-window {
+            position: fixed;
+            bottom: 90px;
+            right: 30px;
+            width: 320px;
+            height: 500px;
+            background-color: white;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            display: none;
+            flex-direction: column;
+            z-index: 1000;
+        }
+        #chat-header {
+            background-color: #007bff;
+            color: white;
+            padding: 10px;
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #chat-body {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        #chat-footer {
+            padding: 10px;
+            border-top: 1px solid #ccc;
+        }
+        .message {
+            margin: 8px 0;
+            padding: 8px 12px;
+            border-radius: 10px;
+            max-width: 80%;
+            position: relative;
+            font-size: 14px;
+        }
+        .message.bot {
+            background-color: #f1f1f1;
+            align-self: flex-start;
+            text-align: left;
+        }
+        .timestamp {
+            font-size: 10px;
+            color: #888;
+            margin-top: 2px;
+        }
+        .input-group {
+            margin-bottom: 8px;
+        }
+        .input-group input {
+            width: 100%;
+            padding: 6px;
+            font-size: 14px;
+        }
+        #connect-button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+        }
+        #chat-input-group {
+            display: none;
+            margin-top: 10px;
+        }
+        #chat-input {
+            flex: 1;
+            padding: 5px;
+            font-size: 14px;
+        }
+        #send-button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="chat-icon" onclick="document.getElementById('chat-window').style.display='flex'; startChat();">💬</div>
+    <div id="chat-window">
+        <div id="chat-header">
+            <span>Chatter Box</span>
+            <button class="control" onclick="document.getElementById('chat-window').style.display='none';">❌</button>
+        </div>
+        <div id="chat-body"></div>
+        <div id="chat-footer">
+            <div id="db-inputs">
+                <div class="input-group"><input type="text" id="db-host" placeholder="Host (e.g., localhost)"></div>
+                <div class="input-group"><input type="text" id="db-user" placeholder="Username"></div>
+                <div class="input-group"><input type="password" id="db-password" placeholder="Password"></div>
+                <div class="input-group"><input type="text" id="db-name" placeholder="Database Name"></div>
+                <button id="connect-button">Connect</button>
+            </div>
+            <div id="chat-input-group">
+                <input type="text" id="chat-input" placeholder="Type a message...">
+                <button id="send-button">➤</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        const chatBody = document.getElementById('chat-body');
+        const inputField = document.getElementById('chat-input');
+        const sendButton = document.getElementById('send-button');
+        const chatInputGroup = document.getElementById('chat-input-group');
+        const dbInputs = document.getElementById('db-inputs');
+        const connectButton = document.getElementById('connect-button');
+
+        let dbCreds = {};
+        let isConnected = false;
+
+        function appendMessage(sender, message) {
+            const msgWrapper = document.createElement('div');
+            msgWrapper.classList.add('message', sender.toLowerCase());
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            msgWrapper.innerHTML = `<div>${message}</div><div class='timestamp'>${time}</div>`;
+            chatBody.appendChild(msgWrapper);
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
+
+        function startChat() {
+            appendMessage('Bot', "👋 Hi! I'm your Database Assistant.");
+            appendMessage('Bot', "Please enter your database connection details below to get started.");
+        }
+
+        function connectDB() {
+            dbCreds = {
+                host: document.getElementById('db-host').value.trim(),
+                user: document.getElementById('db-user').value.trim(),
+                password: document.getElementById('db-password').value.trim(),
+                database: document.getElementById('db-name').value.trim()
+            };
+
+            if (!dbCreds.host || !dbCreds.user || !dbCreds.database) {
+                appendMessage('Bot', 'Please fill in all required fields.');
+                return;
+            }
+
+            appendMessage('You', 'Connect');
+            fetch('/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: 'connect', ...dbCreds })
+            })
+            .then(response => response.json())
+            .then(data => {
+                appendMessage('Bot', data.reply);
+                if (!data.reply.toLowerCase().includes('error')) {
+                    isConnected = true;
+                    dbInputs.style.display = 'none';
+                    chatInputGroup.style.display = 'flex';
+                }
+            })
+            .catch(error => {
+                appendMessage('Bot', 'Error: Unable to connect to server.');
+                console.error('Error:', error);
+            });
+        }
+
+        function sendMessage() {
+            const userMessage = inputField.value.trim();
+            if (userMessage !== '' && isConnected) {
+                appendMessage('You', userMessage);
+                inputField.value = '';
+
+                fetch('/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: userMessage, ...dbCreds })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    appendMessage('Bot', data.reply);
+                })
+                .catch(error => {
+                    appendMessage('Bot', 'Error: Unable to connect to server.');
+                    console.error('Error:', error);
+                });
+            }
+        }
+
+        inputField.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        sendButton.addEventListener('click', sendMessage);
+        connectButton.addEventListener('click', connectDB);
+    </script>
+</body>
+</html>

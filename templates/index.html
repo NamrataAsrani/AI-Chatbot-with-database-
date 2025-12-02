@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Chatter Box</title>
+    <style>
+        body { font-family: Arial, sans-serif; }
+        
+        #chat-icon {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background-color: #007bff;
+            border-radius: 50%;
+            padding: 16px;
+            cursor: pointer;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        #chat-window {
+            position: fixed;
+            bottom: 90px;
+            right: 30px;
+            width: 320px;
+            height: 500px;
+            background-color: white;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+            display: none;
+            flex-direction: column;
+            z-index: 1000;
+        }
+        
+        /* Light Mode Styles (default) */
+        #chat-header {
+            background-color: #007bff;
+            color: white;
+            padding: 10px;
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #chat-window.light-mode {
+            background-color: white;
+            color: black;
+        }
+        .light-mode #chat-header {
+            background-color: #007bff;
+            color: white;
+        }
+        .light-mode #chat-footer {
+            background-color: white;
+            border-top: 1px solid #ccc;
+        }
+        .light-mode .message.bot {
+            background-color: #f1f1f1;
+            color: black;
+        }
+        .light-mode .message.you {
+            background-color: #cce5ff;
+            color: black;
+        }
+        .light-mode .timestamp {
+            color: #888;
+        }
+        .light-mode input {
+            background-color: white;
+            color: black;
+            border-color: #ccc;
+        }
+        .light-mode #connect-button, .light-mode #send-button {
+            background-color: #007bff;
+            color: white;
+        }
+        .light-mode .header-icons {
+            color: white;
+        }
+
+        /* Dark Mode Styles */
+        #chat-window.dark-mode {
+            background-color: #333;
+            color: white;
+        }
+        .dark-mode #chat-header {
+            background-color: #222;
+            color: white;
+        }
+        .dark-mode #chat-footer {
+            background-color: #222;
+            border-top: 1px solid #555;
+        }
+        .dark-mode .message.bot {
+            background-color: #444;
+            color: white;
+        }
+        .dark-mode .message.you {
+            background-color: #004d99;
+            color: white;
+        }
+        .dark-mode .timestamp {
+            color: #bbb;
+        }
+        .dark-mode input {
+            background-color: #444;
+            color: white;
+            border-color: #555;
+        }
+        .dark-mode #connect-button, .dark-mode #send-button {
+            background-color: #005bb5;
+            color: white;
+        }
+        .dark-mode .header-icons {
+            color: white;
+        }
+        
+        #chat-body {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #chat-footer {
+            padding: 10px;
+            border-top: 1px solid #ccc;
+            position: relative;
+        }
+        
+        .message {
+            margin: 8px 0;
+            padding: 8px 12px;
+            border-radius: 10px;
+            max-width: 80%;
+            position: relative;
+            font-size: 14px;
+        }
+        
+        /* Message Alignment */
+        .message.bot {
+            background-color: #f1f1f1;
+            align-self: flex-start;
+            text-align: left;
+        }
+        
+        .message.you {
+            background-color: #cce5ff;
+            align-self: flex-end;
+            text-align: right;
+        }
+
+        .timestamp {
+            font-size: 10px;
+            color: #888;
+            margin-top: 2px;
+            display: block;
+        }
+        
+        .input-group {
+            margin-bottom: 12px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .input-group input {
+            width: 100%;
+            padding: 8px;
+            font-size: 14px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+        
+        #connect-button {
+            border: none;
+            padding: 10px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        
+        #db-inputs {
+            display: none; /* Hidden by default */
+            padding: 15px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: inherit; /* Use the same background as the chat window */
+            border-radius: 10px;
+            z-index: 10;
+        }
+
+        #chat-input-group {
+            display: none; /* Hidden by default, will be flex on connect */
+            align-items: center;
+        }
+        
+        #chat-input {
+            flex: 1;
+            padding: 5px;
+            font-size: 14px;
+            border-radius: 5px;
+        }
+        
+        #send-button, #voice-input-button, #tts-toggle-button {
+            border: none;
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-left: 5px;
+            line-height: 1;
+        }
+
+        /* Style for the Voice Input Button */
+        #voice-input-button {
+            background-color: #f8faf8; /* Green for recording */
+            color: white;
+            transition: background-color 0.15s ease-in-out;
+        }
+
+        #voice-input-button.recording {
+            background-color: #dc3545; /* Red when actively recording */
+        }
+        
+        .header-icons {
+            font-size: 20px;
+            margin-left: 10px;
+            cursor: pointer;
+        }
+        .header-icons:first-child {
+            margin-left: 0;
+        }
+        .header-icons-container {
+            display: flex;
+            align-items: center;
+        }
+        .header-icons-container .control {
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    
+    <div id="chat-icon" onclick="openChatWindow();">
+        <svg width="32" height="32" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" fill="white"/>
+            <circle cx="9" cy="12" r="1.5" fill="#007bff"/>
+            <circle cx="12" cy="12" r="1.5" fill="#007bff"/>
+            <circle cx="15" cy="12" r="1.5" fill="#007bff"/>
+        </svg>
+    </div>
+    
+    <div id="chat-window" class="light-mode">
+        <div id="chat-header">
+            <div style="display: flex; align-items: center;">
+                <span>Chatter Box</span>
+            </div>
+            <div class="header-icons-container">
+                <span id="tts-toggle-button" class="header-icons" onclick="toggleTTS();" title="Toggle Text-to-Speech">🗣️</span> 
+
+                <span id="mode-icon" class="header-icons" onclick="toggleMode();">🌙</span>
+                <span id="refresh-icon" class="header-icons" onclick="refreshChat();">↻</span>
+                <span id="settings-icon" class="header-icons" onclick="toggleDbSettings();">⚙️</span>
+                <span id="minimize-icon" class="header-icons" onclick="minimizeChat();">➖</span>
+                <button class="control" onclick="document.getElementById('chat-window').style.display='none';">❌</button>
+            </div>
+        </div>
+        <div id="chat-body"></div>
+        <div id="db-inputs">
+            <div class="input-group">
+                <label for="db-host">Host</label>
+                <input type="text" id="db-host" placeholder="e.g., localhost">
+            </div>
+            <div class="input-group">
+                <label for="db-user">Username</label>
+                <input type="text" id="db-user" placeholder="Your username">
+            </div>
+            <div class="input-group">
+                <label for="db-password">Password</label>
+                <input type="password" id="db-password">
+            </div>
+            <div class="input-group">
+                <label for="db-port">Port</label>
+                <input type="number" id="db-port" placeholder="e.g., 3306" value="3306">
+            </div>
+            <div class="input-group">
+                <label for="db-name">Database Name</label>
+                <input type="text" id="db-name" placeholder="Your database name">
+            </div>
+
+            <button id="connect-button">Connect</button>
+        </div>
+        <div id="chat-footer">
+            <div id="chat-input-group">
+                <button id="voice-input-button" title="Voice Input (Speech to Text)">🎙️</button>
+                <input type="text" id="chat-input" placeholder="Type a message or use the mic...">
+                <button id="send-button">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chatBody = document.getElementById('chat-body');
+        const inputField = document.getElementById('chat-input');
+        const sendButton = document.getElementById('send-button');
+        const chatInputGroup = document.getElementById('chat-input-group');
+        const dbInputs = document.getElementById('db-inputs');
+        const connectButton = document.getElementById('connect-button');
+        const chatWindow = document.getElementById('chat-window');
+        const modeIcon = document.getElementById('mode-icon');
+        const voiceInputButton = document.getElementById('voice-input-button');
+        const ttsToggleButton = document.getElementById('tts-toggle-button');
+
+        let isConnected = false;
+        let sessionId = localStorage.getItem('chatSessionId') || Date.now();
+        localStorage.setItem('chatSessionId', sessionId);
+
+        // --- Voice Feature Variables ---
+        let recognition;
+        let isRecording = false;
+        let isTTSOn = localStorage.getItem('isTTSOn') === 'true'; 
+        const synth = window.speechSynthesis;
+        const utterance = new SpeechSynthesisUtterance();
+        // -------------------------------
+        
+        // Initialize Text-to-Speech (TTS)
+        function initializeTTS() {
+            ttsToggleButton.textContent = isTTSOn ? '🔊' : '🗣️';
+            // Optional: Set a preferred voice if available
+            // const voices = synth.getVoices();
+            // utterance.voice = voices.find(v => v.lang === 'en-US'); 
+            utterance.rate = 1; 
+            utterance.pitch = 1;
+        }
+
+        // Toggles the TTS feature on/off
+        function toggleTTS() {
+            isTTSOn = !isTTSOn;
+            localStorage.setItem('isTTSOn', isTTSOn);
+            ttsToggleButton.textContent = isTTSOn ? '🔊' : '🗣️';
+            if (!isTTSOn && synth.speaking) {
+                synth.cancel(); // Stop speaking if currently speaking
+            }
+            appendMessage('Bot', `Text-to-Speech is now **${isTTSOn ? 'ON' : 'OFF'}**.`);
+        }
+
+        // Function to make the bot speak its message
+        function speak(text) {
+            if (isTTSOn && synth.speaking) {
+                synth.cancel(); // Stop current speech before starting a new one
+            }
+            if (isTTSOn && text) {
+                utterance.text = text;
+                synth.speak(utterance);
+            }
+        }
+        
+        // Initialize Speech-to-Text (STT)
+        function initializeSTT() {
+            if ('webkitSpeechRecognition' in window) {
+                recognition = new webkitSpeechRecognition();
+            } else if ('SpeechRecognition' in window) {
+                recognition = new SpeechRecognition();
+            } else {
+                voiceInputButton.style.display = 'none'; // Hide button if API is not supported
+                console.warn("Web Speech API not supported by this browser.");
+                return;
+            }
+
+            recognition.continuous = false; // Only one result per activation
+            recognition.interimResults = false; // Don't show results until final
+            recognition.lang = 'en-US';
+
+            recognition.onstart = function() {
+                isRecording = true;
+                voiceInputButton.classList.add('recording');
+                voiceInputButton.textContent = '🛑';
+                inputField.placeholder = 'Speak now...';
+            };
+
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript;
+                inputField.value = transcript;
+                isRecording = false;
+                voiceInputButton.classList.remove('recording');
+                voiceInputButton.textContent = '🎙️';
+                inputField.placeholder = 'Type a message or use the mic...';
+                
+                // Automatically send the message after speech recognition
+                sendMessage(); 
+            };
+
+            recognition.onerror = function(event) {
+                console.error('Speech recognition error', event);
+                isRecording = false;
+                voiceInputButton.classList.remove('recording');
+                voiceInputButton.textContent = '🎙️';
+                inputField.placeholder = 'Type a message or use the mic...';
+                // Only show a user message if it's not a 'no speech' error
+                if (event.error !== 'no-speech') { 
+                    appendMessage('Bot', '❌ Voice input error. Please try again or type your message.');
+                }
+            };
+            
+            recognition.onend = function() {
+                isRecording = false;
+                voiceInputButton.classList.remove('recording');
+                voiceInputButton.textContent = '🎙️';
+                inputField.placeholder = 'Type a message or use the mic...';
+            };
+        }
+
+        function toggleVoiceInput() {
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                recognition.start();
+            }
+        }
+        
+        // --- End Voice Feature Variables ---
+
+        function applySavedMode() {
+            const savedMode = localStorage.getItem('chat-mode');
+            if (savedMode === 'dark') {
+                chatWindow.classList.add('dark-mode');
+                chatWindow.classList.remove('light-mode');
+                modeIcon.textContent = '☀️';
+            } else {
+                chatWindow.classList.add('light-mode');
+                chatWindow.classList.remove('dark-mode');
+                modeIcon.textContent = '🌙';
+            }
+        }
+
+        function toggleMode() {
+            if (chatWindow.classList.contains('light-mode')) {
+                chatWindow.classList.remove('light-mode');
+                chatWindow.classList.add('dark-mode');
+                modeIcon.textContent = '☀️';
+                localStorage.setItem('chat-mode', 'dark');
+            } else {
+                chatWindow.classList.remove('dark-mode');
+                chatWindow.classList.add('light-mode');
+                modeIcon.textContent = '🌙';
+                localStorage.setItem('chat-mode', 'light');
+            }
+        }
+
+        function appendMessage(sender, message) {
+            const msgWrapper = document.createElement('div');
+            msgWrapper.classList.add('message', sender.toLowerCase());
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            msgWrapper.innerHTML = `<div>${message}</div><div class='timestamp'>${time}</div>`;
+            chatBody.appendChild(msgWrapper);
+            chatBody.scrollTop = chatBody.scrollHeight;
+            
+            // Speak the message if it's from the bot
+            if (sender.toLowerCase() === 'bot') {
+                // Strip HTML from the message for cleaner speech
+                const cleanMessage = message.replace(/<[^>]*>?/gm, ''); 
+                speak(cleanMessage);
+            }
+        }
+
+        function openChatWindow() {
+            chatWindow.style.display = 'flex';
+            if (chatBody.children.length === 0 && !isConnected) {
+                appendMessage('Bot', "👋 Hi! I'm your Database Assistant. I can use voice input (🎙️) and speak (🔊/🗣️) too!");
+                appendMessage('Bot', "Please click the settings icon ⚙️ in the header to connect to your database.");
+            }
+            dbInputs.style.display = 'none';
+            chatInputGroup.style.display = isConnected ? 'flex' : 'none';
+        }
+
+        function minimizeChat() {
+            chatWindow.style.display = 'none';
+            if (synth.speaking) synth.cancel(); // Stop TTS on minimize
+            if (isRecording) recognition.stop(); // Stop STT on minimize
+        }
+
+        function refreshChat() {
+            chatBody.innerHTML = '';
+            isConnected = false;
+            // Generate a new session ID for a fresh start
+            sessionId = Date.now();
+            localStorage.setItem('chatSessionId', sessionId);
+            openChatWindow();
+            dbInputs.style.display = 'none';
+            chatInputGroup.style.display = 'none';
+        }
+
+        function toggleDbSettings() {
+            if (dbInputs.style.display === 'block') {
+                dbInputs.style.display = 'none';
+                chatBody.style.display = 'flex';
+                if (isConnected) {
+                    chatInputGroup.style.display = 'flex';
+                }
+            } else {
+                dbInputs.style.display = 'block';
+                chatBody.style.display = 'none';
+                chatInputGroup.style.display = 'none';
+                if (synth.speaking) synth.cancel(); // Stop TTS on opening settings
+                if (isRecording) recognition.stop(); // Stop STT on opening settings
+            }
+        }
+
+        async function connectDB() {
+            const dbCreds = {
+                host: document.getElementById('db-host').value.trim(),
+                user: document.getElementById('db-user').value.trim(),
+                password: document.getElementById('db-password').value.trim(),
+                database: document.getElementById('db-name').value.trim()
+            };
+
+            if (!dbCreds.host || !dbCreds.user || !dbCreds.database) {
+                appendMessage('Bot', 'Please fill in all required fields.');
+                return;
+            }
+
+            dbInputs.style.display = 'none';
+            chatBody.style.display = 'flex';
+            appendMessage('You', 'Connecting to database...');
+            
+            try {
+                const response = await fetch('/connect', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Session-ID': sessionId
+                    },
+                    body: JSON.stringify(dbCreds)
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    isConnected = true;
+                    appendMessage('Bot', result.reply);
+                    chatInputGroup.style.display = 'flex';
+                } else {
+                    isConnected = false;
+                    appendMessage('Bot', `❌ ${result.reply}`);
+                    dbInputs.style.display = 'block';
+                    chatBody.style.display = 'none';
+                }
+            } catch (error) {
+                isConnected = false;
+                appendMessage('Bot', '❌ Error connecting to server. Please check the server status.');
+                dbInputs.style.display = 'block';
+                chatBody.style.display = 'none';
+            }
+        }
+
+        async function sendMessage() {
+            const userMessage = inputField.value.trim();
+            if (userMessage === '') return;
+            
+            if (synth.speaking) synth.cancel(); // Stop TTS when user sends a message
+
+            appendMessage('You', userMessage);
+            inputField.value = '';
+
+            try {
+                const response = await fetch('/send', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Session-ID': sessionId
+                    },
+                    body: JSON.stringify({ message: userMessage })
+                });
+
+                const result = await response.json();
+                appendMessage('Bot', result.reply);
+            } catch (error) {
+                appendMessage('Bot', '❌ Error communicating with the server.');
+            }
+        }
+
+        inputField.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') sendMessage();
+        });
+
+        sendButton.addEventListener('click', sendMessage);
+        connectButton.addEventListener('click', connectDB);
+        voiceInputButton.addEventListener('click', toggleVoiceInput);
+        
+        applySavedMode();
+        initializeSTT(); // Initialize Speech-to-Text on load
+        initializeTTS(); // Initialize Text-to-Speech on load
+    </script>
+</body>
+</html>
